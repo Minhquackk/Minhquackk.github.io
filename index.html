@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quackk</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/jetbrains-mono@5/400.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/jetbrains-mono@5/800.css">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:#040404;color:#eee;font-family:'JetBrains Mono',monospace;height:100vh;height:100dvh;overflow:hidden}
+canvas{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
+#enter{position:fixed;inset:0;z-index:5;cursor:pointer;background:none;border:0;color:#888;font:13px 'JetBrains Mono',monospace;display:flex;align-items:flex-end;justify-content:center;padding-bottom:28px;width:100%}
+main{position:fixed;left:10vw;top:45%;transform:translateY(-50%);opacity:0;visibility:hidden;transition:opacity 1.2s .8s,visibility 0s .8s;z-index:2}
+body.in main,body.in #player{opacity:1;visibility:visible}
+#date{font-size:14px;letter-spacing:1px;color:#ccc}
+#clock{font-size:clamp(56px,9vw,120px);font-weight:800;line-height:1.1;text-shadow:0 0 24px #fff5}
+h1{font-size:clamp(22px,2.6vw,32px);font-weight:800}
+#bio{color:#888;font-size:13px;margin:10px 0 22px}
+#links{display:flex;gap:10px;flex-wrap:wrap}
+#links a{width:36px;height:36px;border:1px solid #333;display:grid;place-items:center;color:#ddd;transition:.2s}
+#links a:hover,#links a:focus-visible{background:#eee;color:#000}
+#player{position:fixed;left:10vw;right:10vw;bottom:20px;border:1px solid #2a2a2a;background:#050505cc;padding:12px 16px;display:flex;align-items:center;gap:20px;font-size:12px;z-index:2;opacity:0;visibility:hidden;transition:opacity 1.2s 1s,visibility 0s 1s}
+#song{min-width:150px}#artist{color:#777;font-size:11px}
+button.c{background:none;border:0;color:#ccc;cursor:pointer;font-size:14px;padding:4px 8px}
+.col{display:flex;flex-direction:column;align-items:center;gap:4px}
+.row{display:flex;align-items:center;gap:8px;color:#777;font-size:11px}
+input[type=range]{accent-color:#ddd;width:140px}
+#vol{width:70px}
+#lyric{flex:1;border:1px solid #222;height:42px;display:grid;place-items:center;color:#aaa;text-align:center;overflow:hidden}
+@media(max-width:760px){
+ main{left:24px;right:24px;top:40%}
+ #player{left:12px;right:12px;flex-wrap:wrap;gap:10px;justify-content:center}
+ #lyric{flex-basis:100%;order:-1}
+}
+#links svg{width:17px;height:17px}button.c svg,.row>svg{width:14px;height:14px}
+</style>
+</head>
+<body>
+<canvas id="rain"></canvas>
+<canvas id="planet"></canvas>
+<button id="enter">click anywhere to enter</button>
+
+<main>
+  <div id="date"></div>
+  <div id="clock"></div>
+  <h1 id="name"></h1>
+  <p id="bio"></p>
+  <nav id="links"></nav>
+</main>
+
+<div id="player">
+  <div id="song"><div id="title"></div><div id="artist"></div></div>
+  <div class="col">
+    <div><button class="c" id="back" aria-label="Lùi 10 giây"><svg aria-hidden="true" fill="currentColor" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><path d="M267.5 440.6c9.5 7.9 22.8 9.7 34.1 4.4s18.4-16.6 18.4-29l0-320c0-12.4-7.2-23.7-18.4-29s-24.5-3.6-34.1 4.4l-192 160L64 241 64 96c0-17.7-14.3-32-32-32S0 78.3 0 96L0 416c0 17.7 14.3 32 32 32s32-14.3 32-32l0-145 11.5 9.6 192 160z"/></svg></button>
+    <button class="c" id="play" aria-label="Phát / dừng"><svg aria-hidden="true" fill="currentColor" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512"><path d="M73 39c-14.8-9.1-33.4-9.4-48.5-.9S0 62.6 0 80L0 432c0 17.4 9.4 33.4 24.5 41.9s33.7 8.1 48.5-.9L361 297c14.3-8.7 23-24.2 23-41s-8.7-32.2-23-41L73 39z"/></svg></button>
+    <button class="c" id="next" aria-label="Tới 10 giây"><svg aria-hidden="true" fill="currentColor" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><path d="M52.5 440.6c-9.5 7.9-22.8 9.7-34.1 4.4S0 428.4 0 416L0 96C0 83.6 7.2 72.3 18.4 67s24.5-3.6 34.1 4.4l192 160L256 241l0-145c0-17.7 14.3-32 32-32s32 14.3 32 32l0 320c0 17.7-14.3 32-32 32s-32-14.3-32-32l0-145-11.5 9.6-192 160z"/></svg></button></div>
+    <div class="row"><span id="cur">0:00</span><input type="range" id="seek" value="0" min="0" max="100" aria-label="Tiến trình"><span id="dur">0:00</span></div>
+  </div>
+  <div id="lyric">...</div>
+  <div class="row"><svg aria-hidden="true" fill="currentColor" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 512"><path d="M533.6 32.5C598.5 85.2 640 165.8 640 256s-41.5 170.7-106.4 223.5c-10.3 8.4-25.4 6.8-33.8-3.5s-6.8-25.4 3.5-33.8C557.5 398.2 592 331.2 592 256s-34.5-142.2-88.7-186.3c-10.3-8.4-11.8-23.5-3.5-33.8s23.5-11.8 33.8-3.5zM473.1 107c43.2 35.2 70.9 88.9 70.9 149s-27.7 113.8-70.9 149c-10.3 8.4-25.4 6.8-33.8-3.5s-6.8-25.4 3.5-33.8C475.3 341.3 496 301.1 496 256s-20.7-85.3-53.2-111.8c-10.3-8.4-11.8-23.5-3.5-33.8s23.5-11.8 33.8-3.5zm-60.5 74.5C434.1 199.1 448 225.9 448 256s-13.9 56.9-35.4 74.5c-10.3 8.4-25.4 6.8-33.8-3.5s-6.8-25.4 3.5-33.8C393.1 284.4 400 271 400 256s-6.9-28.4-17.7-37.3c-10.3-8.4-11.8-23.5-3.5-33.8s23.5-11.8 33.8-3.5zM301.1 34.8C312.6 40 320 51.4 320 64l0 384c0 12.6-7.4 24-18.9 29.2s-25 3.1-34.4-5.3L131.8 352 64 352c-35.3 0-64-28.7-64-64l0-64c0-35.3 28.7-64 64-64l67.8 0L266.7 40.1c9.4-8.4 22.9-10.4 34.4-5.3z"/></svg><input type="range" id="vol" min="0" max="1" step="0.01" value="0.5" aria-label="Âm lượng"></div>
+</div>
+
+<audio id="audio" loop></audio>
+
+<script>
+// ====== SỬA THÔNG TIN CỦA BẠN Ở ĐÂY ======
+const CONFIG = {
+  name: "Quackk",
+  bio:  "Just a programmer guy.",
+  links: [  // [biểu tượng, đường dẫn]
+    ["discord",  "https://discord.com/users/1376201721872908359"],
+    ["facebook", "https://www.facebook.com/Minhquackk"],
+    ["tiktok",   "https://www.tiktok.com/@3667yessir"],
+    ["github",   "https://github.com/nguyenchauminhquan10042013-afk"],
+    ["steam",    "https://steamcommunity.com/profiles/76561198732441546/"]
+  ],
+  song:   "music.mp3",      // đặt file nhạc cạnh index.html
+  title:  "Huong duong",
+  artist: "JacketKat",
+  lyrics: []                // [[giây, "câu hiện ra"], ...]
+};
+// ==========================================
+
+// Biểu tượng: Font Awesome Free (CC BY 4.0)
+const ICONS = {
+  discord: '<svg aria-hidden="true" fill="currentColor" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 512"><path d="M524.531,69.836a1.5,1.5,0,0,0-.764-.7A485.065,485.065,0,0,0,404.081,32.03a1.816,1.816,0,0,0-1.923.91,337.461,337.461,0,0,0-14.9,30.6,447.848,447.848,0,0,0-134.426,0,309.541,309.541,0,0,0-15.135-30.6,1.89,1.89,0,0,0-1.924-.91A483.689,483.689,0,0,0,116.085,69.137a1.712,1.712,0,0,0-.788.676C39.068,183.651,18.186,294.69,28.43,404.354a2.016,2.016,0,0,0,.765,1.375A487.666,487.666,0,0,0,176.02,479.918a1.9,1.9,0,0,0,2.063-.676A348.2,348.2,0,0,0,208.12,430.4a1.86,1.86,0,0,0-1.019-2.588,321.173,321.173,0,0,1-45.868-21.853,1.885,1.885,0,0,1-.185-3.126c3.082-2.309,6.166-4.711,9.109-7.137a1.819,1.819,0,0,1,1.9-.256c96.229,43.917,200.41,43.917,295.5,0a1.812,1.812,0,0,1,1.924.233c2.944,2.426,6.027,4.851,9.132,7.16a1.884,1.884,0,0,1-.162,3.126,301.407,301.407,0,0,1-45.89,21.83,1.875,1.875,0,0,0-1,2.611,391.055,391.055,0,0,0,30.014,48.815,1.864,1.864,0,0,0,2.063.7A486.048,486.048,0,0,0,610.7,405.729a1.882,1.882,0,0,0,.765-1.352C623.729,277.594,590.933,167.465,524.531,69.836ZM222.491,337.58c-28.972,0-52.844-26.587-52.844-59.239S193.056,219.1,222.491,219.1c29.665,0,53.306,26.82,52.843,59.239C275.334,310.993,251.924,337.58,222.491,337.58Zm195.38,0c-28.971,0-52.843-26.587-52.843-59.239S388.437,219.1,417.871,219.1c29.667,0,53.307,26.82,52.844,59.239C470.715,310.993,447.538,337.58,417.871,337.58Z"/></svg>',
+  facebook: '<svg aria-hidden="true" fill="currentColor" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><path d="M512 256C512 114.6 397.4 0 256 0S0 114.6 0 256C0 376 82.7 476.8 194.2 504.5V334.2H141.4V256h52.8V222.3c0-87.1 39.4-127.5 125-127.5c16.2 0 44.2 3.2 55.7 6.4V172c-6-.6-16.5-1-29.6-1c-42 0-58.2 15.9-58.2 57.2V256h83.6l-14.4 78.2H287V510.1C413.8 494.8 512 386.9 512 256h0z"/></svg>',
+  tiktok: '<svg aria-hidden="true" fill="currentColor" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><path d="M448,209.91a210.06,210.06,0,0,1-122.77-39.25V349.38A162.55,162.55,0,1,1,185,188.31V278.2a74.62,74.62,0,1,0,52.23,71.18V0l88,0a121.18,121.18,0,0,0,1.86,22.17h0A122.18,122.18,0,0,0,381,102.39a121.43,121.43,0,0,0,67,20.14Z"/></svg>',
+  github: '<svg aria-hidden="true" fill="currentColor" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 496 512"><path d="M165.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6zm-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3zm44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9zM244.8 8C106.1 8 0 113.3 0 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C428.2 457.8 496 362.9 496 252 496 113.3 383.5 8 244.8 8zM97.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1zm-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7zm32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1zm-11.4-14.7c-1.6 1-1.6 3.6 0 5.9 1.6 2.3 4.3 3.3 5.6 2.3 1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2z"/></svg>',
+  steam: '<svg aria-hidden="true" fill="currentColor" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 496 512"><path d="M496 256c0 137-111.2 248-248.4 248-113.8 0-209.6-76.3-239-180.4l95.2 39.3c6.4 32.1 34.9 56.4 68.9 56.4 39.2 0 71.9-32.4 70.2-73.5l84.5-60.2c52.1 1.3 95.8-40.9 95.8-93.5 0-51.6-42-93.5-93.7-93.5s-93.7 42-93.7 93.5v1.2L176.6 279c-15.5-.9-30.7 3.4-43.5 12.1L0 236.1C10.2 108.4 117.1 8 247.6 8 384.8 8 496 119 496 256zM155.7 384.3l-30.5-12.6a52.79 52.79 0 0 0 27.2 25.8c26.9 11.2 57.8-1.6 69-28.4 5.4-13 5.5-27.3.1-40.3-5.4-13-15.5-23.2-28.5-28.6-12.9-5.4-26.7-5.2-38.9-.6l31.5 13c19.8 8.2 29.2 30.9 20.9 50.7-8.3 19.9-31 29.2-50.8 21zm173.8-129.9c-34.4 0-62.4-28-62.4-62.3s28-62.3 62.4-62.3 62.4 28 62.4 62.3-27.9 62.3-62.4 62.3zm.1-15.6c25.9 0 46.9-21 46.9-46.8 0-25.9-21-46.8-46.9-46.8s-46.9 21-46.9 46.8c.1 25.8 21.1 46.8 46.9 46.8z"/></svg>'
+};
+const $ = id => document.getElementById(id);
+document.title = CONFIG.name;
+$('name').textContent = CONFIG.name;
+$('bio').textContent = CONFIG.bio;
+$('title').textContent = CONFIG.title;
+$('artist').textContent = CONFIG.artist;
+for (const [icon, url] of CONFIG.links) {
+  const a = document.createElement('a');
+  a.href = url; a.target = '_blank'; a.rel = 'noopener';
+  a.setAttribute('aria-label', icon);
+  a.innerHTML = ICONS[icon];
+  $('links').append(a);
+}
+
+// Đồng hồ
+function tick(){
+  const d = new Date();
+  $('date').textContent = d.toLocaleDateString('en-US',{weekday:'long',month:'numeric',day:'numeric',year:'numeric'}).toUpperCase();
+  $('clock').textContent = d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
+}
+tick(); setInterval(tick, 1000);
+
+// Nhạc
+const audio = $('audio');
+audio.src = CONFIG.song; audio.volume = 0.5;
+const fmt = s => isFinite(s) ? `${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,'0')}` : '0:00';
+$('play').onclick = () => audio.paused ? audio.play().catch(()=>{}) : audio.pause();
+audio.onplay  = () => $('play').innerHTML = '<svg aria-hidden="true" fill="currentColor" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><path d="M48 64C21.5 64 0 85.5 0 112L0 400c0 26.5 21.5 48 48 48l32 0c26.5 0 48-21.5 48-48l0-288c0-26.5-21.5-48-48-48L48 64zm192 0c-26.5 0-48 21.5-48 48l0 288c0 26.5 21.5 48 48 48l32 0c26.5 0 48-21.5 48-48l0-288c0-26.5-21.5-48-48-48l-32 0z"/></svg>';
+audio.onpause = () => $('play').innerHTML = '<svg aria-hidden="true" fill="currentColor" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512"><path d="M73 39c-14.8-9.1-33.4-9.4-48.5-.9S0 62.6 0 80L0 432c0 17.4 9.4 33.4 24.5 41.9s33.7 8.1 48.5-.9L361 297c14.3-8.7 23-24.2 23-41s-8.7-32.2-23-41L73 39z"/></svg>';
+$('back').onclick = () => audio.currentTime = Math.max(0, audio.currentTime - 10);
+$('next').onclick = () => audio.currentTime += 10;
+$('vol').oninput  = e => audio.volume = e.target.value;
+$('seek').oninput = e => { if (audio.duration) audio.currentTime = e.target.value/100*audio.duration; };
+audio.onloadedmetadata = () => $('dur').textContent = fmt(audio.duration);
+audio.ontimeupdate = () => {
+  $('cur').textContent = fmt(audio.currentTime);
+  if (audio.duration) $('seek').value = audio.currentTime/audio.duration*100;
+  const line = CONFIG.lyrics.filter(l => l[0] <= audio.currentTime).pop();
+  $('lyric').textContent = line ? line[1] : '...';
+};
+
+// Mưa ký tự + hành tinh ASCII
+const rc = $('rain').getContext('2d'), pc = $('planet').getContext('2d');
+const CHARS = ".:-=+*!?/\\|1234567890$#@&";
+let W, H, drops = [], entered = 0;
+function resize(){
+  const r = devicePixelRatio || 1;
+  W = innerWidth; H = innerHeight;
+  for (const c of [rc, pc]) { c.canvas.width = W*r; c.canvas.height = H*r; c.setTransform(r,0,0,r,0,0); }
+  drops = Array.from({length: Math.floor(W*H/2500)}, () => ({x:Math.random()*W, y:Math.random()*H, v:2+Math.random()*6, c:CHARS[Math.random()*CHARS.length|0]}));
+}
+addEventListener('resize', resize); resize();
+
+function rain(){
+  rc.clearRect(0,0,W,H);
+  if (!entered) return;
+  const alpha = 0.12;   // độ sáng của mưa: nhỏ = mờ hơn
+  rc.font = '11px monospace';
+  for (const d of drops) {
+    d.y += d.v; if (d.y > H) { d.y = -10; d.x = Math.random()*W; }
+    rc.fillStyle = `rgba(220,220,220,${alpha*d.v/8})`;
+    rc.fillText(d.c, d.x, d.y);
+  }
+}
+
+let px = null, born = null;
+const FADE = 4000;   // thời gian hố đen hiện ra (mili giây), tăng số này để chậm hơn
+function planet(t){   // hố đen
+  pc.clearRect(0,0,W,H);
+  born ??= performance.now();
+  const p = Math.min(1, (performance.now()-born)/FADE);
+  pc.globalAlpha = p*p*(3-2*p);      // mờ -> rõ, chuyển êm
+  const small = W < 760;
+  const tx = entered && !small ? W*0.70 : W/2;
+  px = px === null ? tx : px + (tx-px)*0.04;
+  const cy = H*(entered && small ? 0.18 : 0.45);
+  const R = Math.min(W,H) * (entered && small ? 0.12 : 0.21);
+  const step = small ? 6 : 8;
+  const spin = t/900, cos = Math.cos(-0.22), sin = Math.sin(-0.22);
+  pc.font = `${step+1}px monospace`; pc.textAlign = 'center';
+  for (let y = -R*1.4; y <= R*1.4; y += step)
+  for (let x = -R*2.3; x <= R*2.3; x += step*0.75) {
+    const u = (x*cos + y*sin)/R, v = (-x*sin + y*cos)/R;
+    const r = Math.hypot(u, v), ang = Math.atan2(v, u);
+    let b = 0;
+    if (r > 0.62 && r < 1.12) {          // quầng sáng bị bẻ cong quanh hố
+      const edge = Math.exp(-Math.pow((r-0.68)/0.07, 2));
+      const halo = (1.12-r)*(v < 0 ? 1.4 : 0.8);
+      b = edge + halo*(0.75 + 0.35*Math.sin(ang*3 - spin + r*14));
+    }
+    const d = Math.hypot(u, v/0.2);      // đĩa bồi tụ (elip dẹt)
+    if (d > 0.75 && d < 2.2 && (v > 0 || r > 0.62)) {
+      const a = Math.atan2(v/0.2, u);
+      const k = (2.2-d)/1.45 * (0.8 + 0.35*Math.sin(a*5 - spin*2 + d*11)) + 0.12;
+      b = v > 0 ? k : Math.max(b, k);    // nửa trước che lên lỗ đen
+    }
+    if (b < 0.08) continue;
+    b = Math.min(1, b);
+    pc.fillStyle = `rgba(235,235,235,${0.12 + b*0.8})`;
+    pc.fillText(CHARS[Math.floor(b*(CHARS.length-1))], px+x, cy+y);
+  }
+}
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+function loop(t){ if (!calm) rain(); planet(calm ? 0 : t); requestAnimationFrame(loop); }
+requestAnimationFrame(loop);
+
+$('enter').onclick = () => {
+  entered = performance.now();
+  document.body.classList.add('in');
+  $('enter').remove();
+  audio.play().catch(()=>{});   // trình duyệt chỉ cho phát nhạc sau khi bấm
+};
+</script>
+</body>
+</html>
